@@ -5,25 +5,34 @@ import os
 st.set_page_config(page_title="Fishing SEO Multi-Translator", layout="wide")
 st.title("🎣 Pro Fishing SEO Multi-Translator")
 
-# Λήψη API Key από το σύστημα (Environment Variable)
-api_key = os.getenv("GEMINI_API_KEY")
+# Λήψη API Key από τα Secrets του Streamlit
+api_key = st.secrets.get("GEMINI_API_KEY")
 
 if api_key:
     try:
         genai.configure(api_key=api_key)
-        # Χρήση του δωρεάν και γρήγορου μοντέλου Flash
-        model = genai.GenerativeModel('gemini-1.5-flash')
+        
+        # --- ΕΞΥΠΝΗ ΕΠΙΛΟΓΗ ΜΟΝΤΕΛΟΥ ΓΙΑ ΑΠΟΦΥΓΗ 404 ---
+        available_models = [m.name for m in genai.list_models() if 'generateContent' in m.supported_generation_methods]
+        
+        # Προτεραιότητα επιλογής
+        if 'models/gemini-1.5-flash' in available_models:
+            model_name = 'models/gemini-1.5-flash'
+        elif 'models/gemini-pro' in available_models:
+            model_name = 'models/gemini-pro'
+        else:
+            model_name = available_models[0]
+            
+        model = genai.GenerativeModel(model_name)
         
         source_text = st.text_area("Ελληνικό κείμενο (π.χ. περιγραφή προϊόντος):", height=150)
-        
         target_langs = st.multiselect(
             "Επίλεξε έως 3 Γλώσσες:",
             ["Αγγλικά", "Γερμανικά", "Γαλλικά", "Ισπανικά", "Ιταλικά", "Τουρκικά", "Ρουμάνικα"],
             default=["Αγγλικά", "Γαλλικά", "Ισπανικά"],
             max_selections=3
         )
-        
-        keywords = st.text_input("Keywords (π.χ. Westin, Shore Jigging):")
+        keywords = st.text_input("Keywords (π.χ. Westin, Majorcraft, LRF):")
 
         if st.button("Μετάφραση σε όλες τις γλώσσες"):
             if source_text and target_langs:
@@ -35,9 +44,15 @@ if api_key:
                         status.info("⏳ Μεταφράζω...")
                         
                         prompt = f"""
-                        Είσαι παγκόσμιος Fishing SEO Expert. Μετάφρασε στα {lang}: {source_text}.
-                        Οδηγίες: 1. Χρησιμοποίησε ψαρευτική ορολογία. 2. ΜΗΝ μεταφράζεις όρους όπως Shore Jigging, Egi, Slow Pitch. 
-                        3. Ενσωμάτωσε τα keywords: {keywords}. 4. Δώσε SEO Title και Meta Description.
+                        Είσαι ένας παγκόσμιος Fishing SEO Expert. Μετάφρασε το παρακάτω κείμενο στα {lang}.
+                        
+                        ΟΔΗΓΙΕΣ:
+                        1. Χρησιμοποίησε επαγγελματική ορολογία ψαρέματος (Majorcraft, LRF, Light Rock Fishing, Strikes κλπ).
+                        2. ΜΗΝ μεταφράζεις τους τεχνικούς όρους που χρησιμοποιούνται διεθνώς.
+                        3. Ενσωμάτωσε τα keywords: {keywords}.
+                        4. Δώσε SEO Title και Meta Description.
+                        
+                        ΚΕΙΜΕΝΟ: {source_text}
                         """
                         try:
                             response = model.generate_content(prompt)
@@ -48,6 +63,6 @@ if api_key:
             else:
                 st.warning("Συμπλήρωσε κείμενο και γλώσσες.")
     except Exception as e:
-        st.error(f"Σφάλμα: {e}")
+        st.error(f"Σφάλμα σύνδεσης: {e}")
 else:
-    st.info("Το API Key δεν βρέθηκε στις ρυθμίσεις του Cloud Run.")
+    st.info("Το API Key δεν βρέθηκε στα Secrets. Παρακαλώ πρόσθεσέ το στα Advanced Settings του Streamlit.")
